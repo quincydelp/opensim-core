@@ -48,3 +48,52 @@ note: ## is a "glue" operator: `a ## b` --> `ab`.
 %}
 };
 %enddef
+
+// Support for pathlib.Path and any os.fspath()-compatible object
+// ==============================================================
+// These typemaps must appear AFTER %include "std_string.i" (above) so they
+// override std_string.i's default typemaps for const std::string&.
+//
+// The `in` typemap converts str or path-like objects to std::string.
+// The `typecheck` typemap is required so SWIG's overloaded-function dispatch
+// (e.g., Model::Model(string), Model::Model(), Model::Model(Model const&))
+// correctly accepts pathlib.Path in place of a plain Python string.
+// Without the typecheck typemap the `in` typemap is never reached for
+// overloaded methods, which is the exact bug in WIP PR #4191.
+%typemap(in) std::string const & (std::string temp) {
+    if (PyUnicode_Check($input)) {
+        // Ordinary Python str
+        const char* cstr = PyUnicode_AsUTF8($input);
+        if (!cstr) SWIG_fail;
+        temp = std::string(cstr);
+        $1 = &temp;
+    } else {
+        // Try os.fspath() — accepts pathlib.Path and any __fspath__ object
+        PyObject* fspath_result = PyOS_FSPath($input);
+        if (fspath_result == NULL) {
+            PyErr_Clear();
+            %argument_fail(SWIG_TypeError, "str or path-like (os.fspath-compatible)",
+                           $symname, $argnum);
+        }
+        const char* cstr = PyUnicode_AsUTF8(fspath_result);
+        Py_DECREF(fspath_result);
+        if (!cstr) SWIG_fail;
+        temp = std::string(cstr);
+        $1 = &temp;
+    }
+}
+%typemap(typecheck, precedence=SWIG_TYPECHECK_STRING) std::string const & {
+    // Accept str or any path-like object that implements __fspath__
+    if (PyUnicode_Check($input)) {
+        $1 = 1;
+    } else {
+        PyObject* fspath_result = PyOS_FSPath($input);
+        if (fspath_result != NULL) {
+            $1 = 1;
+            Py_DECREF(fspath_result);
+        } else {
+            PyErr_Clear();
+            $1 = 0;
+        }
+    }
+}
