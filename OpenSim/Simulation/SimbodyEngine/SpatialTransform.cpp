@@ -169,9 +169,14 @@ void SpatialTransform::scale(const SimTK::Vec3 scaleFactors) {
         TransformAxis& transform = updTransformAxis(i);
         if (transform.hasFunction()) {
             Function& function = transform.updFunction();
-            // If the function is a linear function with coefficients of 1.0 and
-            // 0.0, do not scale it because this transform axis represents a
-            // degree of freedom.
+            // If the TransformAxis has been explicitly flagged as a free
+            // translational coordinate, skip scaling regardless of the
+            // function type.  This is the preferred, explicit path.
+            if (transform.isFreeCoordinate()) continue;
+            // Legacy implicit heuristic: if the function is a linear function
+            // with coefficients [1, 0] it represents a DOF, not a fixed
+            // offset, so do not scale it.  Preserved for backwards
+            // compatibility with models that do not set is_free_coordinate.
             LinearFunction* lf = dynamic_cast<LinearFunction*>(&function);
             if (lf) {
                 const Array<double> coefficients = lf->getCoefficients();

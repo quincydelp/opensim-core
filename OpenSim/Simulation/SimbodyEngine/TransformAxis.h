@@ -62,6 +62,14 @@ public:
             "coordinates used to represent the amount of displacement about or "
             "along the TransformAxis. Default: Constant(0).");
 
+    OpenSim_DECLARE_PROPERTY(is_free_coordinate, bool,
+            "When true, this TransformAxis represents a translational degree "
+            "of freedom whose range of motion tracks segment length during "
+            "scaling and must NOT be scaled as a fixed offset. "
+            "Setting this flag explicitly avoids relying on the implicit "
+            "heuristic that recognises a LinearFunction with coefficients "
+            "[1, 0] as a free translational DOF. Default: false.");
+
 //==============================================================================
 // METHODS
 //==============================================================================
@@ -137,6 +145,24 @@ public:
      * function, and true if it contains any other function.
      */
     bool hasFunction() const;
+
+    /**
+     * Return true if this TransformAxis represents a translational degree of
+     * freedom (i.e. its range of motion must track segment length rather than
+     * being multiplied by the segment-proportional scale factor).
+     *
+     * When set, SpatialTransform::scale() will skip this axis instead of
+     * applying the LinearFunction([1,0]) heuristic implicitly.
+     */
+    bool isFreeCoordinate() const { return get_is_free_coordinate(); }
+
+    /**
+     * Set whether this TransformAxis is a translational degree of freedom
+     * that should be excluded from proportional scaling.
+     *
+     * @see isFreeCoordinate()
+     */
+    void setIsFreeCoordinate(bool value) { set_is_free_coordinate(value); }
 
     /**
      * Get the transform function with respect to the generalized

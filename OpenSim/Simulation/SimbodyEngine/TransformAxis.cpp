@@ -176,6 +176,7 @@ void TransformAxis::constructProperties() {
     constructProperty_coordinates();
     constructProperty_axis(SimTK::Vec3(1, 0, 0));
     constructProperty_function(Constant(0));
+    constructProperty_is_free_coordinate(false);
 }
 
 //=============================================================================
